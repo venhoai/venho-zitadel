@@ -2,20 +2,20 @@
   "device": {
     "request": {
       "title": "Sign in to {appName}",
-      "description": "You are about to grant {appName} access to the following info:",
+      "description": "{appName} is asking for access to your account:",
       "disclaimer": "By clicking Allow, you let {appName} use this information in accordance with its terms of service and privacy policy. You can revoke this access at any time.",
       "continueAs": "Continuing as {loginName}"
     },
     "scope": {
       "openid": "A unique identifier that allows {appName} to recognize your account.",
       "profile": "Your name and basic profile info.",
-      "email": "Your email address, will be used as your login username.",
+      "email": "Your email address, which is also your username.",
       "offline_access": "Stay signed in without entering your details again.",
       "account": "Change your account details, such as your name or password.",
       "cloud": "Use your {appName} cloud services on this device."
     },
     "scopeTitle": {
-      "openid": "Open ID",
+      "openid": "Account ID",
       "profile": "Profile",
       "email": "Email",
       "offline_access": "Stay signed in",
@@ -50,7 +50,32 @@
       "loginname": "Username"
     }
   },
+  "passkey": {
+    "set": {
+      "title": "Set up a passkey",
+      "info": {
+        "description": "A passkey is saved on your device and unlocks with your fingerprint, face or screen lock."
+      }
+    }
+  },
+  "logout": {
+    "title": "Log out",
+    "description": "Choose an account to log out of:",
+    "noResults": "You're not logged in to any account.",
+    "clear": "Log out",
+    "failed": "Could not log out. Please try again.",
+    "success": {
+      "title": "You're logged out",
+      "description": "You can close this window and return to the app."
+    }
+  },
   "password": {
+    "errors": {
+      "couldNotVerifyPassword": "Incorrect username or password. Please try again.",
+      "failedToAuthenticate": "Incorrect password. Attempt {failedAttempts} of {maxPasswordAttempts}.{lockoutMessage}",
+      "failedToAuthenticateNoLimit": "Incorrect username or password. Please try again.",
+      "accountLockedContactAdmin": " Your account is now locked. Contact Venho support to unlock it."
+    },
     "verify": {
       "title": "Welcome back",
       "description": "Enter your account details to login",

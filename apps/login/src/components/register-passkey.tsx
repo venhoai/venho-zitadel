@@ -22,6 +22,8 @@ type Props = {
   code?: string;
   codeId?: string;
   loginName?: string;
+  /** VENHO FORK: where Back goes, when browser history is the wrong answer. */
+  backHref?: string;
 };
 
 export function RegisterPasskey({
@@ -33,6 +35,7 @@ export function RegisterPasskey({
   code,
   codeId,
   loginName: initialLoginName,
+  backHref,
 }: Props) {
   const { handleSubmit, formState } = useForm<Inputs>({
     mode: "onChange",
@@ -237,7 +240,7 @@ export function RegisterPasskey({
             <Translated i18nKey="set.skip" namespace="passkey" />
           </Button>
         ) : (
-          <BackButton />
+          <BackButton href={backHref} />
         )}
       </div>
     </form>

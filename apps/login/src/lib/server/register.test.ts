@@ -141,6 +141,22 @@ describe("registerUser — email verification is not optional", () => {
   test("passkey sign-up does not mint a verificationCheck cookie for an unverified user", async () => {
     await registerUser(command);
 
+    expect(setCookie).not.toHaveBeenCalledWith(expect.objectContaining({ name: "verificationCheck" }));
+  });
+
+  // VENHO FORK: /verify reads this to go straight on to the passkey instead of
+  // asking how to sign in a second time.
+  test("remembers that a sign-up chose a passkey", async () => {
+    await registerUser(command);
+
+    expect(setCookie).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "venhoPasskeySignup", value: "user-1", httpOnly: true }),
+    );
+  });
+
+  test("a password sign-up leaves no passkey choice behind", async () => {
+    await registerUser({ ...command, password: "hunter2!" });
+
     expect(setCookie).not.toHaveBeenCalled();
   });
 

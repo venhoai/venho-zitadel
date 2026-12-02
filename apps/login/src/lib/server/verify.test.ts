@@ -3,12 +3,14 @@ import { sendVerification, trySendVerification, verifyTOTP } from "./verify";
 
 import {
   createInviteCode,
+  getLoginSettings,
   getSession,
   getUserByID,
   listAuthenticationMethodTypes,
   verifyEmail,
   sendEmailCode as zitadelSendEmailCode,
 } from "@/lib/zitadel";
+import { PasskeysType } from "@zitadel/proto/zitadel/settings/v2/login_settings_pb";
 import { cookies } from "next/headers";
 import { getSessionCookieByLoginName } from "../cookies";
 import { createSessionAndUpdateCookie } from "./cookie";
@@ -88,6 +90,55 @@ describe("sendVerification", () => {
     });
     mockCookies.mockResolvedValue({
       set: vi.fn(),
+      get: vi.fn(),
+      delete: vi.fn(),
+    });
+  });
+
+  // VENHO FORK: the sign-up form already asked "password or passkey?".
+  describe("after a sign-up that chose a passkey", () => {
+    let deleteCookie: ReturnType<typeof vi.fn>;
+
+    function arrange({ chosenBy, passkeysType }: { chosenBy?: string; passkeysType: number }) {
+      deleteCookie = vi.fn();
+      mockCookies.mockResolvedValue({
+        set: vi.fn(),
+        get: vi.fn((name: string) => (name === "venhoPasskeySignup" && chosenBy ? { value: chosenBy } : undefined)),
+        delete: deleteCookie,
+      });
+      mockGetSessionCookieByLoginName.mockResolvedValue(undefined);
+      mockListAuthenticationMethodTypes.mockResolvedValue({ authMethodTypes: [] });
+      vi.mocked(getLoginSettings).mockResolvedValue({ passkeysType } as any);
+      mockCreateSessionAndUpdateCookie.mockResolvedValue({
+        session: {
+          id: "new-session-id",
+          factors: { user: { id: "user-1", loginName: "test@example.com", organizationId: "org-1" } },
+        },
+      });
+    }
+
+    const verify = () => sendVerification({ userId: "user-1", code: "123456", isInvite: false, requestId: "device_abc" });
+
+    test("goes straight to the passkey, once, and keeps the request", async () => {
+      arrange({ chosenBy: "user-1", passkeysType: PasskeysType.ALLOWED });
+
+      expect(await verify()).toEqual({
+        redirect: "/passkey/set?loginName=test%40example.com&requestId=device_abc&organization=org-1&signup=true",
+      });
+      expect(deleteCookie).toHaveBeenCalledWith("venhoPasskeySignup");
+    });
+
+    test("another user's choice does not apply", async () => {
+      arrange({ chosenBy: "somebody-else", passkeysType: PasskeysType.ALLOWED });
+
+      expect(await verify()).toEqual({ redirect: expect.stringContaining("/authenticator/set?") });
+      expect(deleteCookie).not.toHaveBeenCalled();
+    });
+
+    test("falls back to the choice when passkeys are not allowed", async () => {
+      arrange({ chosenBy: "user-1", passkeysType: PasskeysType.NOT_ALLOWED });
+
+      expect(await verify()).toEqual({ redirect: expect.stringContaining("/authenticator/set?") });
     });
   });
 

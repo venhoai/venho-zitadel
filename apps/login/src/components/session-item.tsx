@@ -120,7 +120,7 @@ export function SessionItem({
  * 40px round avatar: the profile picture, or initials on the muted wash.
  * Not the shared `<Avatar>`, whose hashed colours are not in these designs.
  */
-function AccountAvatar({ name, loginName, imageUrl }: { name: string; loginName: string; imageUrl?: string }) {
+export function AccountAvatar({ name, loginName, imageUrl }: { name: string; loginName: string; imageUrl?: string }) {
   return (
     <span
       aria-hidden

@@ -1,4 +1,5 @@
-import { create } from "@zitadel/client";
+import { Code, ConnectError, create } from "@zitadel/client";
+import { CredentialsCheckErrorSchema } from "@zitadel/proto/zitadel/message_pb";
 import { RequestChallengesSchema } from "@zitadel/proto/zitadel/session/v2/challenge_pb";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -97,5 +98,37 @@ describe("session challenge sanitization", () => {
 
     expect(setSession).toHaveBeenCalledTimes(1);
     expectSanitized(vi.mocked(setSession).mock.calls[0][0].challenges);
+  });
+});
+
+// VENHO FORK: /password showed "Could not create session for user" for a wrong
+// password whenever the check ran while creating the session.
+describe("createSessionAndUpdateCookie — a wrong password", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(headers).mockResolvedValue({} as any);
+    vi.mocked(getServiceConfig).mockReturnValue({ serviceConfig: {} } as any);
+  });
+
+  const rejection = () =>
+    new ConnectError("Errors.User.Password.Invalid", Code.InvalidArgument, undefined, [
+      { desc: CredentialsCheckErrorSchema, value: { failedAttempts: 2 } },
+    ]);
+
+  test("reports the failed attempts, as setSession does", async () => {
+    vi.mocked(createSessionFromChecksAndChallenges).mockRejectedValue(rejection());
+
+    await expect(
+      createSessionAndUpdateCookie({ checks: { password: { password: "wrong" } } as any, requestId: undefined }),
+    ).rejects.toMatchObject({ failedAttempts: 2 });
+  });
+
+  test("passes every other failure on untouched", async () => {
+    const error = new ConnectError("unavailable", Code.Unavailable);
+    vi.mocked(createSessionFromChecksAndChallenges).mockRejectedValue(error);
+
+    await expect(
+      createSessionAndUpdateCookie({ checks: { password: { password: "wrong" } } as any, requestId: undefined }),
+    ).rejects.toBe(error);
   });
 });

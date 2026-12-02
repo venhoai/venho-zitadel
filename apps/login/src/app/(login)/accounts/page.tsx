@@ -11,6 +11,7 @@ import { getTranslations } from "next-intl/server";
 // import { getLocale } from "next-intl/server";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("accounts");
@@ -94,6 +95,13 @@ export default async function Page(props: { searchParams: Promise<Record<string 
 
   if (orgDomain) {
     params.append("orgDomain", orgDomain);
+  }
+
+  // VENHO FORK: nothing to pick — a browser whose sessions have all ended, as
+  // after "Log out" on the desktop, which ends the session but leaves its id in
+  // the cookie. A picker holding only "Add another Account" is a wasted step.
+  if (!sessions.some((session) => session.factors?.user?.loginName)) {
+    redirect(`/loginname?` + params);
   }
 
   return (

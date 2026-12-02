@@ -152,6 +152,28 @@ export async function sendPassword(
 
   recordAuthAttempt("password", command.organization);
 
+  // VENHO FORK: lifted out of the new-session path below, so both ways of
+  // checking a password answer a wrong one alike.
+  const wrongPassword = async (failedAttempts: number, ignoreUnknownUsernames: boolean) => {
+    recordAuthFailure("password", "invalid_password", command.organization);
+    if (ignoreUnknownUsernames) {
+      return { error: t("errors.failedToAuthenticateNoLimit") };
+    }
+    const lockoutSettings = await getLockoutSettings({ serviceConfig, orgId: command.organization });
+
+    const hasLimit = lockoutSettings?.maxPasswordAttempts !== undefined && lockoutSettings?.maxPasswordAttempts > BigInt(0);
+    const locked = hasLimit && failedAttempts >= lockoutSettings?.maxPasswordAttempts;
+    const messageKey = hasLimit ? "errors.failedToAuthenticate" : "errors.failedToAuthenticateNoLimit";
+
+    return {
+      error: t(messageKey, {
+        failedAttempts,
+        maxPasswordAttempts: hasLimit ? String(lockoutSettings?.maxPasswordAttempts ?? 0) : "?",
+        lockoutMessage: locked ? t("errors.accountLockedContactAdmin") : "",
+      }),
+    };
+  };
+
   let sessionCookie = await getSessionCookieByLoginName({
     loginName: command.loginName,
     organization: command.organization,
@@ -201,7 +223,13 @@ export async function sendPassword(
         // Force fallback if settings can't be loaded
         throw new Error("Could not load login settings");
       }
-    } catch {
+    } catch (error: any) {
+      // VENHO FORK: a rejected password is the answer, not a broken session.
+      // Falling back would submit the same password a second time, counting
+      // twice against the lockout policy.
+      if (error?.failedAttempts) {
+        return wrongPassword(error.failedAttempts, !!loginSettingsByUser?.ignoreUnknownUsernames);
+      }
       logger.warn("[Password] Could not update session");
       // If the session was terminated or any other error occurred during update,
       // we fall back to creating a new session.
@@ -287,24 +315,7 @@ export async function sendPassword(
         sessionCookie = result.sessionCookie;
       } catch (error: any) {
         if ("failedAttempts" in error && error.failedAttempts) {
-          recordAuthFailure("password", "invalid_password", command.organization);
-          if (loginSettingsByContext?.ignoreUnknownUsernames) {
-            return { error: t("errors.failedToAuthenticateNoLimit") };
-          }
-          const lockoutSettings = await getLockoutSettings({ serviceConfig, orgId: command.organization });
-
-          const hasLimit =
-            lockoutSettings?.maxPasswordAttempts !== undefined && lockoutSettings?.maxPasswordAttempts > BigInt(0);
-          const locked = hasLimit && error.failedAttempts >= lockoutSettings?.maxPasswordAttempts;
-          const messageKey = hasLimit ? "errors.failedToAuthenticate" : "errors.failedToAuthenticateNoLimit";
-
-          return {
-            error: t(messageKey, {
-              failedAttempts: error.failedAttempts,
-              maxPasswordAttempts: hasLimit ? String(lockoutSettings?.maxPasswordAttempts ?? 0) : "?",
-              lockoutMessage: locked ? t("errors.accountLockedContactAdmin") : "",
-            }),
-          };
+          return wrongPassword(error.failedAttempts, !!loginSettingsByContext?.ignoreUnknownUsernames);
         }
         recordAuthFailure("password", "session_creation_failed", command.organization);
         if (loginSettingsByContext?.ignoreUnknownUsernames) {

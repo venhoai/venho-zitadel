@@ -188,9 +188,20 @@ curl -sS -X POST "$ZITADEL_API_URL/admin/v1/email/_search" \
 paths, including that the passkey path does not mint a `verificationCheck` cookie
 for an unverified user. Verified end to end against a real instance: password
 sign-up lands on `/verify` and then `/signedin`; passkey sign-up lands on
-`/verify` and then `/authenticator/set` to enrol the passkey; an abandoned,
+`/verify` and then `/passkey/set` to enrol the passkey; an abandoned,
 unverified sign-up that comes back through `/loginname` is sent to `/verify`
 rather than signed in; an already-verified user signs in normally.
+
+**The method is asked once.** A user without a password or passkey leaves
+`/verify` for "Choose authentication method", which would ask a passkey sign-up
+the question it already answered on `/register`. `registerUser` leaves a
+`venhoPasskeySignup` cookie (`lib/passkey-signup.ts`; the verification link has
+no room for it, see below) and `sendVerification` reads it once and goes to
+`/passkey/set` instead. Back there opens the chooser, for a device that cannot
+make a passkey. A link opened in another browser has no cookie and gets the
+chooser. The browser's own passkey prompt still appears twice — once to create
+the passkey, once to sign in with it — because ZITADEL adds no factor to the
+session on creation.
 
 ### Notification links are capped at 200 runes, and a device grant does not fit
 
@@ -316,12 +327,18 @@ instances need the same, and `venho-desktop` must restart the grant cleanly on
 The October 2026 frames ("Venho new Sidebar UI" 1629:33983 and 1629:43388) add
 a front door for newcomers and redraw the account picker, and drop the logo and
 glows from every page (a plain `#0c111d` ground, the column 140px down — the
-sign-up frames' position, used everywhere so the flow never jumps).
+sign-up frames' position, used everywhere so the flow never jumps). The glows
+stay gone; the **logo is back** top left (`components/venho/brand-logo.tsx`,
+VEN-1472): testers could not tell whose sign-in page they were on.
 
 - **`/signup` — Get started.** "Continue with email" (the existing `/register`
   form), an OR rule, then each external IdP that may create accounts, and
   "Already have an account? Log in" — to `/accounts` when the browser holds
-  sessions, `/loginname` when it does not. With nothing to sign up with it
+  sessions, `/loginname` when it does not. In a browser that holds sessions,
+  "Continue with email" goes there too (typically "Get started" on the desktop
+  after "Log out"), unless the page was asked for a new account with
+  `newAccount=true`, which "Sign up" on `/loginname` and `prompt=create` add.
+  With nothing to sign up with it
   redirects to that login page. "Sign up" on `/loginname` and an OIDC
   `prompt=create` now come here; an unknown email typed at `/loginname` still
   goes straight to the `/register` form, since that person already chose email.
@@ -330,7 +347,9 @@ sign-up frames' position, used everywhere so the flow never jumps).
   "Continue as" button, validity dots, "verified … ago" lines and hover-remove
   are gone; a tile always goes through `continueWithSession`, which
   re-authenticates when the session can no longer finish the flow. The
-  avatar is the user's profile picture where `getUserByID` finds one.
+  avatar is the user's profile picture where `getUserByID` finds one. With no
+  account to show — the desktop's "Log out" ends the session at the API and
+  leaves its id in the browser's cookie — it redirects to `/loginname`.
 - **`/register` — sign-up on one page** (frames 1629:33978, 1629:34106,
   1629:34111). Names, email, password and confirmation with the live
   "Your password must have:" checklist, one "I agree to venho.ai EULA and
@@ -383,6 +402,33 @@ the account picker one tile on its way disables the others.
 `test-mocks/slow-navigation.tsx` makes a test's push take its time the way the
 app router's does, which is what the form tests use to hold the old page on
 screen.
+
+### Where a browser flow can end
+
+No page in this app links to the admin console. Back, Cancel and Skip keep the
+`requestId`, so they stay in the flow that asked. Two things outside the app can
+still put a Venho user on a ZITADEL page:
+
+- A flow **without** a `requestId` ends on `DEFAULT_REDIRECT_URI`, else the
+  instance's login policy `defaultRedirectUri`, else `/signedin`. Leave both
+  unset, or point them somewhere that is not `/ui/console`.
+- The **legacy v1 pages** (`/ui/login/*`, served by the API) carry "Powered by
+  ZITADEL" until the label policy has `disableWatermark: true`
+  (`venho-branding.sh`; an organization with its own label policy needs it
+  there too). The `/device` rewrite below keeps device sign-in off them.
+
+`/passkey/set` also lost upstream's link to the zitadel.com documentation.
+
+### Wrong passwords, and logging out
+
+- A wrong password reads as one. Upstream took the attempt count only from
+  `setSession`, then retried by creating a session, which lost it ("Could not
+  create session for user") and spent a second attempt against the lockout
+  policy. `sendPassword` now answers from the first rejection, and
+  `createSessionAndUpdateCookie` reports attempts too.
+- The `/logout` list is drawn like the account picker, and ends on
+  `/logout/done`. Upstream's `clearSession` returned the cookie jar, so every
+  click ended in a rejected server action.
 
 ## Staying in sync with upstream
 
@@ -463,6 +509,7 @@ user lands on the old login UI and never sees this app. The proxy has to send
 | Path | Target | Rewrite |
 |---|---|---|
 | `/device` | login app | `/ui/v2/login/device` (preserve the whole query: `user_code` and `intent`) |
+| `/logout/done` | login app | `/ui/v2/login/logout/done` (preserve the query) |
 | `/ui/v2/login/*` | login app | — |
 | everything else | ZITADEL API | — |
 
@@ -472,8 +519,15 @@ than the catch-all, pointing at the `zitadel-login` service with a
 option for us: we deploy the stock `ghcr.io/zitadel/zitadel` image and build only
 the login app.
 
-**Status: specified, not yet exercised end to end.** The local harness runs the
-login app directly on :3000, so this rule has not been driven through a proxy.
+`/logout/done` is the same trap at the other end. When a client logs out with
+an `id_token_hint` and no `post_logout_redirect_uri`, ZITADEL ends the session
+and redirects to the bare path `/logout/done` on its own origin
+(`TerminateSessionFromRequest`, `internal/api/oidc/auth_request.go`). Without a
+rule the API answers `404 {"code":5,"message":"Not Found"}` — what all three
+deployed environments did on 2 Dec 2026.
+
+**Status: not exercised end to end through a proxy.** The local harness runs
+the login app on its own port.
 
 Cut over in two steps. Set the **Login V2 base URI** per-application on the
 desktop client `386369405199657810` first and verify; only then instance-wide.
@@ -538,6 +592,9 @@ itself:
   factor instead, so matching them means not allowing passkeys as the primary
   method. That is a security-policy decision, deliberately left to a human.
 - **Branding**, via `apps/login/scripts/venho-branding.sh` — see above.
+- **Application names.** The consent screen's title is "Sign in to
+  {application name}", straight from the OIDC application on the instance. Name
+  the desktop client "Venho Desktop".
 - **Email copy, logo and the password-changed mail**, via
   `deploy/venho/seed-mail.sh`. Message texts live in the database per instance,
   and the stock ones talk about "users", "initialization" and — through the

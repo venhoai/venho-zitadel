@@ -13,11 +13,13 @@ import { Translated } from "./translated";
  * call site is what keeps the screens that have not been redrawn yet consistent
  * with the ones that have.
  */
-export function BackButton() {
+export function BackButton({ href }: { href?: string }) {
   const router = useRouter();
   return (
     <Button
-      onClick={() => router.back()}
+      // `href` is for a page the flow redirected to, where history would lead
+      // somewhere already finished.
+      onClick={() => (href ? router.push(href) : router.back())}
       type="button"
       variant={ButtonVariants.Ghost}
       className="h-[40px] w-full justify-center"

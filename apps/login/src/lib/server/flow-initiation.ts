@@ -306,6 +306,8 @@ export async function handleOIDCFlowInitiation(params: FlowInitiationParams): Pr
     // VENHO FORK: the Get started page, not straight to the email form.
     const registerUrl = constructUrl(request, "/signup");
     registerUrl.searchParams.set("requestId", requestId);
+    // prompt=create is the client asking for a new account.
+    registerUrl.searchParams.set("newAccount", "true");
 
     if (organization) {
       registerUrl.searchParams.set("organization", organization);

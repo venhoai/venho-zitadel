@@ -412,6 +412,22 @@ describe("sendPassword", () => {
     });
   });
 
+  // VENHO FORK: falling back to a new session would submit the password twice.
+  test("a wrong password on an existing session is answered at once", async () => {
+    mockGetSessionCookieByLoginName.mockResolvedValue({ id: "session123", token: "token123", organization: "org123" });
+    mockGetLoginSettings.mockResolvedValue({ ignoreUnknownUsernames: false, allowLocalAuthentication: true });
+    mockSetSessionAndUpdateCookie.mockRejectedValue({ failedAttempts: 1 });
+    mockGetLockoutSettings.mockResolvedValue({ maxPasswordAttempts: BigInt(5) });
+
+    const result = await sendPassword({
+      loginName: "user@example.com",
+      checks: { password: { password: "wrong" } } as any,
+    });
+
+    expect(result).toEqual({ error: "errors.failedToAuthenticate" });
+    expect(mockCreateSessionAndUpdateCookie).not.toHaveBeenCalled();
+  });
+
   test("should recreate session when session verification fails with keys/session terminated error and ignoreUnknownUsernames is true", async () => {
     mockGetSessionCookieByLoginName.mockResolvedValue({
       id: "session123",

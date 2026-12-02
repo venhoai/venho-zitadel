@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { continueWithSession } from "./session";
+import { clearSession, continueWithSession, skipMFAAndContinueWithNextUrl } from "./session";
 
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => ({})),
@@ -127,5 +127,43 @@ describe("continueWithSession — never dead-ends on the account picker", () => 
   test("a session with no user factor is a genuine error (no loginName to fall back to)", async () => {
     const res = await continueWithSession({ id: "x", factors: {} } as any);
     expect(res).toHaveProperty("error");
+  });
+});
+
+// VENHO FORK: skipping the second factor must stay in the flow that asked for
+// it. Dropping the requestId here would end on the instance's default redirect,
+// which out of the box is the ZITADEL console.
+describe("skipMFAAndContinueWithNextUrl", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  test("keeps the device request and the session it skipped on", async () => {
+    const { completeFlowOrGetUrl } = await import("../client");
+
+    await skipMFAAndContinueWithNextUrl({
+      userId: "user-1",
+      sessionId: "session-1",
+      loginName: "user@example.com",
+      requestId: "device_abc",
+      organization: "org-1",
+    });
+
+    expect(completeFlowOrGetUrl).toHaveBeenCalledWith(
+      { sessionId: "session-1", requestId: "device_abc", organization: "org-1" },
+      undefined,
+    );
+  });
+});
+
+// VENHO FORK: the log out tile calls this from the browser.
+describe("clearSession", () => {
+  test("answers with something a server action can send back", async () => {
+    const { getSessionCookieById, removeSessionFromCookie } = await import("../cookies");
+    const { deleteSession } = await import("../zitadel");
+    vi.mocked(getSessionCookieById).mockResolvedValue({ id: "session-1", token: "token-1" } as any);
+    vi.mocked(deleteSession).mockResolvedValue({} as any);
+    // The cookie jar: a class instance, which is what must not be returned.
+    vi.mocked(removeSessionFromCookie).mockResolvedValue(new Map() as any);
+
+    expect(await clearSession({ sessionId: "session-1" })).toEqual({ cleared: true });
   });
 });

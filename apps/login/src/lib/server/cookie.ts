@@ -31,7 +31,7 @@ type CustomCookieData = {
   requestId?: string; // if its linked to an OIDC flow
 };
 
-const passwordAttemptsHandler = (error: ConnectError) => {
+const passwordAttemptsHandler = (error: ConnectError): never => {
   const details = error.findDetails(CredentialsCheckErrorSchema);
 
   if (details[0] && "failedAttempts" in details[0]) {
@@ -69,6 +69,14 @@ export async function createSessionAndUpdateCookie(command: {
     checks: command.checks,
     lifetime: sessionLifetime,
     challenges: sanitizeChallenges(command.challenges),
+  }).catch((error) => {
+    // VENHO FORK: a wrong password has to reach the caller as one here too.
+    // Upstream reads the attempt count only off `setSession`, so a password
+    // checked while creating a session ended as "Could not create session".
+    if (command.checks.password && error instanceof ConnectError) {
+      return passwordAttemptsHandler(error);
+    }
+    throw error;
   });
 
   if (createdSession) {

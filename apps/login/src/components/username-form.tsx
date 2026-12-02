@@ -155,6 +155,9 @@ export function UsernameForm({
 
                 // VENHO FORK: to the Get started page, which offers email
                 // and the external providers; /register is its email form.
+                // "Sign up" asks for a new account, so "Continue with email"
+                // there opens it even in a browser that holds sessions.
+                registerParams.append("newAccount", "true");
                 router.push("/signup?" + registerParams);
               }}
               type="button"
