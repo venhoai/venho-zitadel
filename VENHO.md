@@ -412,10 +412,14 @@ still put a Venho user on a ZITADEL page:
 - A flow **without** a `requestId` ends on `DEFAULT_REDIRECT_URI`, else the
   instance's login policy `defaultRedirectUri`, else `/signedin`. Leave both
   unset, or point them somewhere that is not `/ui/console`.
-- The **legacy v1 pages** (`/ui/login/*`, served by the API) carry "Powered by
-  ZITADEL" until the label policy has `disableWatermark: true`
-  (`venho-branding.sh`; an organization with its own label policy needs it
-  there too). The `/device` rewrite below keeps device sign-in off them.
+- The **legacy v1 pages** (`/ui/login/*`, served by the API) are ZITADEL's own:
+  their "2-Factor Setup" step has Skip, they end on the console when nothing
+  says otherwise, and they carry "Powered by ZITADEL" until the label policy has
+  `disableWatermark: true` (`venho-branding.sh`; an organization with its own
+  label policy needs it there too). Nobody should reach them: keep the `/device`
+  rewrite below, and require Login V2 on every instance (instance feature
+  `loginV2: {required: true, baseUri: …/ui/v2/login/}`,
+  `PUT /v2/features/instance`).
 
 `/passkey/set` also lost upstream's link to the zitadel.com documentation.
 
