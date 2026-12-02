@@ -25,7 +25,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * One choice per way in: email (the existing /register form) or each external
  * IdP that may create accounts. "Log in" leads to the account picker when this
  * browser already holds sessions, and to the login name screen when it does
- * not. Reached from the desktop's "Get started" (a device grant with
+ * not. "Continue with email" goes the same way when the browser holds
+ * sessions: someone it already knows is logging back in, as after "Log out"
+ * and "Get started" on the desktop. It opens /register for a browser with none,
+ * and when a new account was asked for (`newAccount=true`).
+ *
+ * Reached from the desktop's "Get started" (a device grant with
  * intent=signup), from "Sign up" on the login screen, and from an OIDC
  * `prompt=create`.
  */
@@ -51,7 +56,9 @@ export default async function Page(props: { searchParams: Promise<Record<string 
   }
 
   const sessionIds = await getAllSessionCookieIds();
-  const loginHref = (sessionIds?.length ? "/accounts?" : "/loginname?") + params;
+  const knownBrowser = !!sessionIds?.length;
+  const loginHref = (knownBrowser ? "/accounts?" : "/loginname?") + params;
+  const emailHref = knownBrowser && searchParams.newAccount !== "true" ? loginHref : "/register?" + params;
 
   const loginSettings = await getLoginSettings({ serviceConfig, organization: orgId });
 
@@ -87,7 +94,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
         <div className="flex w-full flex-col gap-4">
           {withEmail && (
             <Link
-              href={"/register?" + params}
+              href={emailHref}
               data-testid="signup-email"
               className={clsx(
                 getButtonClasses(ButtonSizes.Small, ButtonVariants.Primary, ButtonColors.Primary),

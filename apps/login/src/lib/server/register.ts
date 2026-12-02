@@ -11,6 +11,7 @@ import { cookies, headers } from "next/headers";
 import { completeFlowOrGetUrl } from "../client";
 import { getOrSetFingerprintId } from "../fingerprint";
 import { createLogger } from "../logger";
+import { rememberPasskeySignup } from "../passkey-signup";
 import { getServiceConfig } from "../service-url";
 import { checkEmailVerification, checkMFAFactors } from "../verify-helper";
 import { grantSelfManagement } from "./self-management";
@@ -173,6 +174,11 @@ export async function registerUser(
   );
 
   if (emailVerificationCheck?.redirect) {
+    // VENHO FORK: so /verify goes straight on to the passkey, rather than
+    // asking how to sign in all over again.
+    if (!command.password) {
+      await rememberPasskeySignup(addResponse.userId);
+    }
     return emailVerificationCheck;
   }
 

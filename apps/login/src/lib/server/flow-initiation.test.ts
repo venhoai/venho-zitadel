@@ -229,6 +229,22 @@ describe("handleOIDCFlowInitiation — org-scoped session filtering", () => {
     vi.unstubAllEnvs();
   });
 
+  // VENHO FORK: without the marker, Get started would send a browser that
+  // holds sessions to the account picker instead of the email form.
+  test("prompt=create lands on Get started asking for a new account", async () => {
+    const { Prompt } = await import("@zitadel/proto/zitadel/oidc/v2/authorization_pb");
+    mockGetAuthRequest.mockResolvedValue({
+      authRequest: { id: "abc123", uiLocales: [], scope: [], prompt: [Prompt.CREATE], loginHint: undefined },
+    });
+
+    const res = await handleOIDCFlowInitiation(makeBaseParams());
+
+    const location = new URL(res.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/signup");
+    expect(location.searchParams.get("requestId")).toBe("oidc_abc123");
+    expect(location.searchParams.get("newAccount")).toBe("true");
+  });
+
   test("should redirect to /loginname when org scope filters out all sessions (default prompt)", async () => {
     mockGetAuthRequest.mockResolvedValue({
       authRequest: {

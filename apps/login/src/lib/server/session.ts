@@ -339,5 +339,9 @@ export async function clearSession(options: ClearSessionOptions) {
     throw new Error("Could not delete session");
   }
 
-  return removeSessionFromCookie({ session: sessionCookie, iFrameEnabled });
+  await removeSessionFromCookie({ session: sessionCookie, iFrameEnabled });
+
+  // VENHO FORK: upstream returned the cookie jar, which cannot cross to the
+  // client, so every log out ended in a rejected action.
+  return { cleared: true };
 }

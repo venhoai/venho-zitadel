@@ -18,6 +18,7 @@ import crypto from "crypto";
 import { create } from "@zitadel/client";
 import { Session } from "@zitadel/proto/zitadel/session/v2/session_pb";
 import { ChecksSchema } from "@zitadel/proto/zitadel/session/v2/session_service_pb";
+import { PasskeysType } from "@zitadel/proto/zitadel/settings/v2/login_settings_pb";
 import { AuthenticationMethodType } from "@zitadel/proto/zitadel/user/v2/user_service_pb";
 import { getTranslations } from "next-intl/server";
 import { cookies, headers } from "next/headers";
@@ -25,6 +26,7 @@ import { completeFlowOrGetUrl } from "../client";
 import { getSessionCookieByLoginName } from "../cookies";
 import { getOrSetFingerprintId } from "../fingerprint";
 import { checkMFAFactors } from "../mfa-helper";
+import { takePasskeySignup } from "../passkey-signup";
 import { getServiceConfig } from "../service-url";
 import { loadMostRecentSession } from "../session";
 import { createSessionAndUpdateCookie } from "./cookie";
@@ -195,6 +197,23 @@ export async function sendVerification(command: VerifyUserByEmailCommand) {
       path: "/",
       maxAge: 300, // 5 minutes
     });
+
+    // VENHO FORK: a sign-up that already chose a passkey goes straight to it.
+    // `signup` gives that page a Back to the choice, in case the passkey
+    // cannot be made after all.
+    if (await takePasskeySignup(user.userId)) {
+      const organizationId = session.factors?.user?.organizationId;
+      const loginSettings = await getLoginSettings({ serviceConfig, organization: organizationId });
+
+      if (loginSettings?.passkeysType === PasskeysType.ALLOWED) {
+        params.delete("sessionId");
+        if (organizationId) {
+          params.set("organization", organizationId);
+        }
+        params.set("signup", "true");
+        return { redirect: `/passkey/set?${params}` };
+      }
+    }
 
     return { redirect: `/authenticator/set?${params}` };
   }

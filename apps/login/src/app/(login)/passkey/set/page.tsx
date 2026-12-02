@@ -20,7 +20,21 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function Page(props: { searchParams: Promise<Record<string | number | symbol, string | undefined>> }) {
   const searchParams = await props.searchParams;
 
-  const { userId, loginName, prompt, organization, requestId, code, codeId } = searchParams;
+  const { userId, loginName, prompt, organization, requestId, code, codeId, signup } = searchParams;
+
+  // VENHO FORK: a passkey sign-up arrives here from /verify, whose code is
+  // spent. Back leads to the choice of method instead.
+  let backHref: string | undefined;
+  if (signup === "true" && loginName) {
+    const backParams = new URLSearchParams({ loginName });
+    if (organization) {
+      backParams.set("organization", organization);
+    }
+    if (requestId) {
+      backParams.set("requestId", requestId);
+    }
+    backHref = "/authenticator/set?" + backParams;
+  }
 
   const _headers = await headers();
   const { serviceConfig } = getServiceConfig(_headers);
@@ -79,17 +93,9 @@ export default async function Page(props: { searchParams: Promise<Record<string 
       </div>
 
       <div className="w-full">
+        {/* VENHO FORK: without upstream's link to the zitadel.com docs. */}
         <Alert type={AlertType.INFO}>
-          <span>
-            <Translated i18nKey="set.info.description" namespace="passkey" />
-            <a
-              className="text-primary-light-500 hover:text-primary-light-300 dark:text-primary-dark-500 hover:dark:text-primary-dark-300"
-              target="_blank"
-              href="https://zitadel.com/docs/guides/manage/user/reg-create-user#with-passwordless"
-            >
-              <Translated i18nKey="set.info.link" namespace="passkey" />
-            </a>
-          </span>
+          <Translated i18nKey="set.info.description" namespace="passkey" />
         </Alert>
 
         {!session && !user && (
@@ -109,6 +115,7 @@ export default async function Page(props: { searchParams: Promise<Record<string 
             requestId={requestId}
             code={code}
             codeId={codeId}
+            backHref={backHref}
             loginName={loginName ?? session?.factors?.user?.loginName ?? user?.preferredLoginName}
           />
         )}

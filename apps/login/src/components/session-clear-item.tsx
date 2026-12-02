@@ -1,97 +1,63 @@
 "use client";
 
 import { clearSession } from "@/lib/server/session";
-import { timestampDate } from "@zitadel/client";
 import { Session } from "@zitadel/proto/zitadel/session/v2/session_pb";
-import moment from "moment";
-import { useLocale } from "next-intl";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Avatar } from "./avatar";
-import { isSessionPrimaryFactorAndLifetimeValid } from "./session-item";
+import { Alert } from "./alert";
+import { AccountAvatar } from "./session-item";
+import { Spinner } from "./spinner";
 import { Translated } from "./translated";
+import { ACCOUNT_TILE_CLASSES } from "./venho/account-tile";
 
+/**
+ * One account on the log-out list.
+ *
+ * VENHO FORK: drawn as the account picker's tile, saying what a click does.
+ * Upstream's validity dot and "last active" line are gone with the picker's.
+ */
 export function SessionClearItem({ session, reload }: { session: Session; reload: () => void }) {
-  const currentLocale = useLocale();
-  moment.locale(currentLocale === "zh" ? "zh-cn" : currentLocale);
-
   const [loading, setLoading] = useState<boolean>(false);
+  const [failed, setFailed] = useState<boolean>(false);
 
-  async function clearSessionId(id: string) {
+  const loginName = session.factors?.user?.loginName ?? "";
+  const displayName = session.factors?.user?.displayName ?? "";
+
+  async function logOut() {
+    setFailed(false);
     setLoading(true);
-    const response = await clearSession({
-      sessionId: id,
-    })
-      .catch((error) => {
-        setError(error.message);
-        return;
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-
-    return response;
+    try {
+      await clearSession({ sessionId: session.id });
+      reload();
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
   }
 
-  const { valid, verifiedAt } = isSessionPrimaryFactorAndLifetimeValid(session);
-
-  const [_error, setError] = useState<string | null>(null);
-
-  // TODO: To we have to call this?
-  useRouter();
-
   return (
-    <button
-      onClick={async () => {
-        clearSessionId(session.id).then(() => {
-          reload();
-        });
-      }}
-      disabled={loading}
-      className="group border-divider-light bg-background-light-400 dark:bg-background-dark-400 flex flex-row items-center rounded-md border px-4 py-2 transition-all hover:shadow-lg dark:hover:bg-white/10"
-    >
-      <div className="pr-4">
-        <Avatar
-          size="small"
-          loginName={session.factors?.user?.loginName as string}
-          name={session.factors?.user?.displayName ?? ""}
-        />
-      </div>
+    <div className="flex w-full flex-col gap-2">
+      <button type="button" onClick={logOut} disabled={loading} data-testid="logout-tile" className={ACCOUNT_TILE_CLASSES}>
+        <AccountAvatar name={displayName} loginName={loginName} />
 
-      <div className="flex flex-col items-start overflow-hidden">
-        <span className="">{session.factors?.user?.displayName}</span>
-        <span className="text-xs text-ellipsis opacity-80">{session.factors?.user?.loginName}</span>
-        {valid ? (
-          <span className="text-xs text-ellipsis opacity-80">
-            {verifiedAt && (
-              <Translated
-                i18nKey="verifiedAt"
-                namespace="logout"
-                data={{ time: moment(timestampDate(verifiedAt)).fromNow() }}
-              />
-            )}
+        <span className="flex min-w-0 flex-1 flex-col text-sm leading-5">
+          {displayName && <span className="text-text-light-500 dark:text-text-dark-500 truncate">{displayName}</span>}
+          <span className="text-venho-light-muted dark:text-venho-dark-muted truncate">{loginName}</span>
+        </span>
+
+        {loading ? (
+          <Spinner className="size-4 shrink-0" />
+        ) : (
+          <span className="text-venho-light-muted dark:text-venho-dark-muted group-hover:text-text-light-500 group-hover:dark:text-text-dark-500 shrink-0 text-sm leading-5 transition-colors">
+            <Translated i18nKey="clear" namespace="logout" />
           </span>
-        ) : (
-          verifiedAt && (
-            <span className="text-xs text-ellipsis opacity-80">
-              expired {session.expirationDate && moment(timestampDate(session.expirationDate)).fromNow()}
-            </span>
-          )
         )}
-      </div>
-
-      <span className="flex-grow"></span>
-      <div className="relative flex flex-row items-center">
-        <div className="text-warn-light-500 dark:text-warn-dark-500 mr-6 flex hidden items-center justify-center rounded-full bg-[#ff0000]/10 px-2 py-[2px] text-xs transition-all group-hover:block dark:bg-[#ff0000]/10">
-          <Translated i18nKey="clear" namespace="logout" />
-        </div>
-
-        {valid ? (
-          <div className="absolute right-0 mx-2 h-2 w-2 transform rounded-full bg-green-500 transition-all"></div>
-        ) : (
-          <div className="absolute right-0 mx-2 h-2 w-2 transform rounded-full bg-red-500 transition-all"></div>
-        )}
-      </div>
-    </button>
+      </button>
+      {failed && (
+        <Alert>
+          <Translated i18nKey="failed" namespace="logout" />
+        </Alert>
+      )}
+    </div>
   );
 }
