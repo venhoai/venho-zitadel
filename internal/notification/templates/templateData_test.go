@@ -26,11 +26,11 @@ func renderMail(t *testing.T, text string) string {
 func TestCodeParagraphStandsAlone(t *testing.T) {
 	html := renderMail(t, "Enter this code in Venho:\n\n**123456**\n\nOr use the button.")
 
-	idx := strings.Index(html, ">123456</div>")
+	idx := strings.Index(html, ">123456</p>")
 	if idx < 0 {
 		t.Fatalf("code is not alone in its own element")
 	}
-	open := strings.LastIndex(html[:idx], "<div")
+	open := strings.LastIndex(html[:idx], "<p")
 	style := html[open:idx]
 	if !strings.Contains(style, "font-size:36px") || !strings.Contains(style, "text-align:center") {
 		t.Errorf("code element is not large and centred: %s", style)
