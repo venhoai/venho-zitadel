@@ -72,7 +72,10 @@ req PUT /admin/v1/policies/notification '{"passwordChange": false}' >/dev/null
 echo "password-changed notification off"
 
 # 2. The copy. {{.Placeholders}} are ZITADEL's own; each mail keeps the ones
-# its stock text uses, so links and codes still arrive. Written as the login
+# its stock text uses, so links and codes still arrive. A code stands alone:
+# its own paragraph written **{{.Code}}**, which the mail template draws large
+# and centred (plain text: its own line). Text is escaped, so no HTML here.
+# Written as the login
 # pages are: short, plain, about the person's Venho account.
 python3 - <<'PY' | while IFS=$'\t' read -r type body; do
 import json
@@ -84,7 +87,7 @@ texts = {
         "preHeader": "Finish setting up your Venho account",
         "subject": "Finish setting up your Venho account",
         "greeting": "Hello {{.DisplayName}},",
-        "text": "A Venho account was created for you, with the username {{.PreferredLoginName}}. Use the button below to finish setting it up, or enter the code {{.Code}}. If you weren't expecting this, you can ignore this email.",
+        "text": "A Venho account was created for you, with the username {{.PreferredLoginName}}. Use the button below to finish setting it up, or enter this code:\n\n**{{.Code}}**\n\nIf you weren't expecting this, you can ignore this email.",
         "buttonText": "Finish setup",
     },
     # Every sign-up gets this one.
@@ -93,7 +96,7 @@ texts = {
         "preHeader": "Your verification code is {{.Code}}",
         "subject": "Verify your email for Venho",
         "greeting": "Hello {{.DisplayName}},",
-        "text": "Enter this code in Venho to confirm your email address: {{.Code}}. Or use the button below. If you didn't sign up for Venho, you can ignore this email.",
+        "text": "Enter this code in Venho to confirm your email address:\n\n**{{.Code}}**\n\nOr use the button below. If you didn't sign up for Venho, you can ignore this email.",
         "buttonText": "Verify email",
     },
     "passwordreset": {
@@ -101,7 +104,7 @@ texts = {
         "preHeader": "Reset your Venho password",
         "subject": "Reset your Venho password",
         "greeting": "Hello {{.DisplayName}},",
-        "text": "Someone asked to reset the password for your Venho account. Use the button below to choose a new one, or enter the code {{.Code}}. If it wasn't you, you can ignore this email and your password stays the same.",
+        "text": "Someone asked to reset the password for your Venho account. Use the button below to choose a new one, or enter this code:\n\n**{{.Code}}**\n\nIf it wasn't you, you can ignore this email and your password stays the same.",
         "buttonText": "Reset password",
     },
     "verifyemailotp": {
@@ -109,7 +112,7 @@ texts = {
         "preHeader": "Your sign-in code is {{.OTP}}",
         "subject": "Your Venho sign-in code",
         "greeting": "Hello {{.DisplayName}},",
-        "text": "Your sign-in code is {{.OTP}}. It works for the next five minutes. Or use the button below to sign in.",
+        "text": "Your sign-in code:\n\n**{{.OTP}}**\n\nIt works for the next five minutes. Or use the button below to sign in.",
         "buttonText": "Sign in",
     },
     "invite_user": {

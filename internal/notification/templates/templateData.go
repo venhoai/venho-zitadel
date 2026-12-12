@@ -2,6 +2,7 @@ package templates
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/zitadel/zitadel/internal/domain"
 	"github.com/zitadel/zitadel/internal/i18n"
@@ -48,4 +49,33 @@ func (data *TemplateData) Translate(translator *i18n.Translator, msgType string,
 	// we'll include the footer if we have a custom non-empty string and if the string doesn't include the
 	// id of the string that could not be translated example InitCode.Footer
 	data.IncludeFooter = len(data.FooterText) > 0 && data.FooterText != footerText
+}
+
+// TextBlock is one paragraph of a message text. IsCode marks a code the
+// person types in, drawn large and centred on its own line.
+type TextBlock struct {
+	Text   string
+	IsCode bool
+}
+
+// TextBlocks splits the message text into paragraphs (blank-line separated).
+// A paragraph written as **code** (the whole paragraph wrapped in double
+// asterisks, e.g. **{{.Code}}**) is a code block; the markers are dropped.
+// This is the one layout rule for codes in every mail (VEN-4194): the HTML
+// draws the block large and centred, and the plain-text rendering (html2text)
+// puts it on its own line because each block is its own element.
+func (data TemplateData) TextBlocks() []TextBlock {
+	var blocks []TextBlock
+	for _, para := range strings.Split(strings.ReplaceAll(data.Text, "\r\n", "\n"), "\n\n") {
+		para = strings.TrimSpace(para)
+		if para == "" {
+			continue
+		}
+		if len(para) > 4 && strings.HasPrefix(para, "**") && strings.HasSuffix(para, "**") {
+			blocks = append(blocks, TextBlock{Text: strings.TrimSpace(para[2 : len(para)-2]), IsCode: true})
+			continue
+		}
+		blocks = append(blocks, TextBlock{Text: para})
+	}
+	return blocks
 }
