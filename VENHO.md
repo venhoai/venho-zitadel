@@ -547,7 +547,10 @@ itself:
   (English) for every mail a Venho user can get, uploads the Venho mark as the
   label logo, and turns the password-changed notification off: its button is
   hardcoded to `/ui/console` (`internal/notification/handlers/user_notifier.go`)
-  and cannot be pointed anywhere else. Idempotent. Run after
+  and cannot be pointed anywhere else. Every code mail writes its code as its own
+  `**{{.Code}}**` paragraph (OTP: `**{{.OTP}}**`); `TemplateData.TextBlocks`
+  (`internal/notification/templates`) draws it large and centred, on its own
+  line in plain text (VEN-4194). Idempotent. Run after
   `venho-branding.sh`, on every instance.
 - **Self-deletion.** ZITADEL grants `user.self.delete` only through a membership
   role, so a plain user's own token cannot delete their account. The login app
